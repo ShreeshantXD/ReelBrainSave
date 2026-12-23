@@ -211,6 +211,50 @@ def test_analyze_falls_back_to_text_only_when_vision_fails(tmp_path, monkeypatch
         llm.analyze("", {}, [frame], [])
 
 
+def test_image_download_falls_back_to_open_graph(tmp_path, monkeypatch):
+    import io
+
+    import httpx
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (32, 24), (10, 120, 200)).save(buffer, "PNG")
+    png = buffer.getvalue()
+    pages = {
+        "/photo": (
+            '<html><head><meta property="og:title" content="Slide post">'
+            '<meta property="og:description" content="Caption here">'
+            '<meta property="og:image" content="/cover.png"></head></html>'
+        ),
+        "/video": '<html><head><meta property="og:video" content="/x.mp4"></head></html>',
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/cover.png":
+            return httpx.Response(200, headers={"content-type": "image/png"}, content=png)
+        if request.url.path in pages:
+            return httpx.Response(200, headers={"content-type": "text/html"}, text=pages[request.url.path])
+        return httpx.Response(404)
+
+    real_client = httpx.Client
+
+    def fake_client(*args, **kwargs):
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return real_client(*args, **kwargs)
+
+    monkeypatch.setattr(media.httpx, "Client", fake_client)
+    workdir = tmp_path / "photo"
+    result = media._download_image("https://example.com/photo", workdir)
+    assert result["kind"] == "image"
+    assert result["title"] == "Slide post"
+    assert result["description"] == "Caption here"
+    assert result["path"].name == "source.png"
+    with Image.open(result["path"]) as saved:
+        assert saved.size == (32, 24)
+
+    with pytest.raises(media.MediaError, match="contains a video"):
+        media._download_image("https://example.com/video", tmp_path / "video")
+
+
 def test_video_page_blocks_thumbnail_only_fallback():
     assert media._looks_like_video_page('<meta property="og:video" content="https://cdn/x.mp4">')
     assert media._looks_like_video_page('<meta content="https://cdn/x.mp4" property="og:video:secure_url">')
