@@ -1,0 +1,20 @@
+# Local environment
+.venv/
+.env
+
+# Runtime data: SQLite DB, downloaded media, frames, audio
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
