@@ -15,6 +15,14 @@ const STATUS_HINT = {
   done: "Notes are ready.",
   error: "Something went wrong while processing this link.",
 };
+const FALLBACK_LABEL = {
+  queued: "Waiting...",
+  downloading: "Fetching...",
+  transcribing: "Listening...",
+  analyzing: "Reading...",
+  error: "!",
+  done: "R",
+};
 
 const state = {
   category: "",
@@ -293,7 +301,7 @@ function renderGrid() {
     const thumb = reel.status === "done"
       ? `<img class="thumb" loading="lazy" alt="" src="/media/${encodeURIComponent(reel.id)}/thumb.jpg" onerror="this.remove()">`
       : "";
-    const fallback = `<div class="media-fallback ${esc(reel.status)}"><span>${active ? "Reading..." : reel.status === "error" ? "!" : "R"}</span></div>`;
+    const fallback = `<div class="media-fallback ${esc(reel.status)}"><span>${FALLBACK_LABEL[reel.status] || "R"}</span></div>`;
     return `
       <article class="card status-${esc(reel.status)}" data-id="${reel.id}" tabindex="0" role="button" aria-label="Open ${esc(title)}">
         <div class="card-media">
