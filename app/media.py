@@ -119,6 +119,7 @@ def _download_ytdlp(url: str, workdir: Path, cookies: str) -> dict:
 
 
 def _download_image(url: str, workdir: Path) -> dict:
+    workdir.mkdir(parents=True, exist_ok=True)
     headers = {"User-Agent": USER_AGENT, "Accept": "text/html,image/avif,image/webp,image/*,*/*"}
     try:
         with httpx.Client(follow_redirects=True, timeout=60, headers=headers) as client:
@@ -128,7 +129,14 @@ def _download_image(url: str, workdir: Path) -> dict:
                 final_url = str(response.url)
                 if content_type.startswith("image/") or Path(urlparse(final_url).path).suffix.lower() in IMAGE_SUFFIXES:
                     return _save_image(response, workdir, title="", description="", creator="")
-                page = response.read(2_000_000).decode(response.encoding or "utf-8", errors="replace")
+                chunks: list[bytes] = []
+                size = 0
+                for chunk in response.iter_bytes():
+                    chunks.append(chunk)
+                    size += len(chunk)
+                    if size >= 2_000_000:
+                        break
+                page = b"".join(chunks)[:2_000_000].decode(response.encoding or "utf-8", errors="replace")
 
             if _looks_like_video_page(page):
                 raise MediaError("page contains a video; yt-dlp could not download it")
