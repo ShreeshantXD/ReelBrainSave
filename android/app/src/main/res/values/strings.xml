@@ -4,6 +4,9 @@
     <string name="tagline">Share a reel. Notes appear on your laptop.</string>
     <string name="server_label">Laptop server address</string>
     <string name="server_hint">http://192.168.1.20:8765</string>
+    <string name="tab_share">Share</string>
+    <string name="tab_notes">Notes</string>
+    <string name="no_server_for_notes">Add your laptop server address in the Share tab first.</string>
     <string name="save">Save</string>
     <string name="send_now">Send now</string>
     <string name="sending">Sending…</string>

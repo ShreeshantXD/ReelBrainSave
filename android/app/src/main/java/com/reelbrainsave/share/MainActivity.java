@@ -11,9 +11,13 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.text.SimpleDateFormat;
@@ -30,6 +34,12 @@ public class MainActivity extends Activity {
 
     private final AtomicBoolean syncing = new AtomicBoolean(false);
 
+    private Button tabShare;
+    private Button tabNotes;
+    private ScrollView shareView;
+    private WebView libraryView;
+    private boolean showingLibrary;
+
     private EditText serverInput;
     private Button saveButton;
     private Button syncButton;
@@ -44,6 +54,17 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        tabShare = findViewById(R.id.tabShare);
+        tabNotes = findViewById(R.id.tabNotes);
+        shareView = findViewById(R.id.shareView);
+        libraryView = findViewById(R.id.libraryView);
+        tabShare.setOnClickListener(view -> showTab(false));
+        tabNotes.setOnClickListener(view -> openNotes());
+        libraryView.getSettings().setJavaScriptEnabled(true);
+        libraryView.getSettings().setDomStorageEnabled(true);
+        libraryView.getSettings().setAllowFileAccess(false);
+        libraryView.setWebViewClient(new WebViewClient());
 
         serverInput = findViewById(R.id.serverInput);
         saveButton = findViewById(R.id.saveButton);
@@ -89,10 +110,45 @@ public class MainActivity extends Activity {
         }
     }
 
+    @Override
+    public void onBackPressed() {
+        if (showingLibrary && libraryView.canGoBack()) {
+            libraryView.goBack();
+        } else if (showingLibrary) {
+            showTab(false);
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    private void openNotes() {
+        String server = QueueStore.getServerUrl(this);
+        if (server.isEmpty()) {
+            showBanner(getString(R.string.no_server_for_notes), BANNER_ERROR);
+            return;
+        }
+        showTab(true);
+        libraryView.loadUrl(server + "/");
+    }
+
+    private void showTab(boolean notes) {
+        showingLibrary = notes;
+        shareView.setVisibility(notes ? View.GONE : View.VISIBLE);
+        libraryView.setVisibility(notes ? View.VISIBLE : View.GONE);
+        tabShare.setBackgroundResource(notes ? R.drawable.bg_button_secondary : R.drawable.bg_button_primary);
+        tabShare.setTextColor(getColor(notes ? R.color.ink : R.color.white));
+        tabNotes.setBackgroundResource(notes ? R.drawable.bg_button_primary : R.drawable.bg_button_secondary);
+        tabNotes.setTextColor(getColor(notes ? R.color.white : R.color.ink));
+        if (notes) {
+            banner.setVisibility(View.GONE);
+        }
+    }
+
     private void handleShareIntent(Intent intent) {
         if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) {
             return;
         }
+        showTab(false);
         CharSequence shared = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
         List<String> urls = LinkParser.extractUrls(shared == null ? null : shared.toString());
         if (urls.isEmpty()) {

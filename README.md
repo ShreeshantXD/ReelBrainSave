@@ -75,6 +75,7 @@ If PowerShell blocks activation, either run `Set-ExecutionPolicy -Scope CurrentU
    The APK is `android\app\build\outputs\apk\debug\app-debug.apk`. Copy it to the phone (USB, Drive, chat to yourself) and install it (allow installing unknown apps for the file manager/browser you use). Or press Run in Android Studio with the phone plugged in.
 4. Open **ReelBrainSave** once, enter `http://<laptop-ip>:8765`, and tap **Save**.
 5. Share any reel/post link to **ReelBrainSave**. It sends immediately when the laptop is reachable. When the laptop is off, the link stays in **Waiting to send** on the phone and is retried automatically when the app is reopened, when you share another link, and by a background job about every 15 minutes while the phone has a network. Once the server receives it, it is queued and processed like any web submission (the server also re-queues pending work on its own restart).
+6. Tap the **Notes** tab in the app to open the full library (search, categories, note summaries, frames, transcript) on your phone. It loads the web UI from your laptop, so the laptop needs to be on; the **Share** tab keeps working offline.
 
 Notes:
 - Android's background scheduler is best-effort; aggressive battery savers may delay the periodic retry. Opening the app or tapping **Send now** always retries right away.
