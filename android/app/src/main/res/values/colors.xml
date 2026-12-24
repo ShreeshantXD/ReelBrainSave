@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paper">#F4EFE4</color>
+    <color name="card">#FFFDF8</color>
+    <color name="ink">#201C16</color>
+    <color name="ink_soft">#554D40</color>
+    <color name="muted">#7D7364</color>
+    <color name="line">#DDD3C2</color>
+    <color name="line_strong">#C9BCA7</color>
+    <color name="accent">#CF4A2C</color>
+    <color name="accent_deep">#A8371E</color>
+    <color name="moss">#3E6B4F</color>
+    <color name="moss_dark">#2C5039</color>
+    <color name="moss_bg">#DCEBE0</color>
+    <color name="amber">#B0721A</color>
+    <color name="amber_bg">#F6E7C8</color>
+    <color name="danger">#A83226</color>
+    <color name="danger_bg">#F6DCD7</color>
+    <color name="info_bg">#ECE5D8</color>
+    <color name="white">#FFFFFF</color>
+    <color name="ic_launcher_bg">#CF4A2C</color>
+</resources>

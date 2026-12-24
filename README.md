@@ -8,7 +8,7 @@ Everything runs on your machine: media downloads with `yt-dlp`, speech is recogn
 
 ## What you get
 
-- **Save a link once** — paste it in the header or forward it to the Telegram bot. Duplicate links are deduped; failed ones are retried by sending them again.
+- **Save a link once** — paste it in the header, share it from the Android app, or forward it to the Telegram bot. Duplicate links are deduped; failed ones are retried by sending them again.
 - **Real extraction, not just metadata** — downloads the actual media, transcribes audio, and samples up to 6 frames spread across the duration (first frame, evenly spaced points) so visual info such as code, slides, and on-screen text is included.
 - **Structured notes** — every finished reel gets a title, 2–4 sentence summary, key points, optional action items, a broad category + subcategory (reusing categories already in your library when they fit), and lowercase tags.
 - **Searchable library UI** — category/subcategory sidebar with counts, full-text search over notes/transcripts/tags/captions, status badges for work in progress, and a detail view with sampled frames, transcript, and the original link.
@@ -53,6 +53,33 @@ If PowerShell blocks activation, either run `Set-ExecutionPolicy -Scope CurrentU
 - Public reels usually download anonymously. If Instagram asks for a login or rate-limits you, export cookies from a logged-in browser as a Netscape `cookies.txt` file and point `YTDLP_COOKIES` at it.
 - Photo posts (no video) use the image itself, or the page's `og:image`/`og:description` when `yt-dlp` can't fetch them. Video pages are never silently downgraded to a thumbnail.
 
+## Share from your phone (Android app)
+
+`android/` is a tiny Android share-sheet app: open an Instagram reel or post → **Share** → **ReelBrainSave**. The link is saved on the phone first, then sent to your laptop's `POST /api/reels`, so it is not lost when the laptop is off.
+
+1. Let the server listen on your network. In `.env` set `HOST=0.0.0.0` (keep `PORT=8765`), then start `python run.py`. On startup it prints the `http://<laptop-ip>:8765` address to type into the phone app.
+2. Allow the port once in Windows Firewall (Private network only):
+
+   ```powershell
+   New-NetFirewallRule -DisplayName "ReelBrainSave" -Direction Inbound -Protocol TCP -LocalPort 8765 -Action Allow -Profile Private
+   ```
+
+   The laptop and phone must be on the same Wi-Fi, or reachable through a VPN such as Tailscale (use the laptop's Tailscale `100.x` address). If the laptop's LAN IP changes, edit the address in the app.
+3. Build the APK (needs JDK 17+ and the Android SDK; Android Studio is enough):
+
+   ```powershell
+   cd android
+   .\gradlew.bat assembleDebug
+   ```
+
+   The APK is `android\app\build\outputs\apk\debug\app-debug.apk`. Copy it to the phone (USB, Drive, chat to yourself) and install it (allow installing unknown apps for the file manager/browser you use). Or press Run in Android Studio with the phone plugged in.
+4. Open **ReelBrainSave** once, enter `http://<laptop-ip>:8765`, and tap **Save**.
+5. Share any reel/post link to **ReelBrainSave**. It sends immediately when the laptop is reachable. When the laptop is off, the link stays in **Waiting to send** on the phone and is retried automatically when the app is reopened, when you share another link, and by a background job about every 15 minutes while the phone has a network. Once the server receives it, it is queued and processed like any web submission (the server also re-queues pending work on its own restart).
+
+Notes:
+- Android's background scheduler is best-effort; aggressive battery savers may delay the periodic retry. Opening the app or tapping **Send now** always retries right away.
+- `HOST=0.0.0.0` exposes the UI and API to your local network with no login. Use it only on a trusted network or over Tailscale.
+
 ## Optional Telegram bot
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and put its token in `.env` as `TELEGRAM_BOT_TOKEN=...`.
@@ -80,11 +107,11 @@ All settings come from environment variables or a simple `.env` file in the repo
 | `YTDLP_COOKIES` | empty | Path to a Netscape `cookies.txt` for `yt-dlp`. |
 | `TELEGRAM_BOT_TOKEN` | empty | Enables Telegram long-polling when set. |
 | `TELEGRAM_ALLOWED_CHAT_IDS` | empty | Comma-separated chat IDs allowed to use the bot. |
-| `HOST` / `PORT` | `127.0.0.1` / `8765` | Web server binding. Use `0.0.0.0` only on a trusted network. |
+| `HOST` / `PORT` | `127.0.0.1` / `8765` | Web server binding. Set `HOST=0.0.0.0` for the Android share app, only on a trusted network. |
 
 ## How it works
 
-1. **Intake** — `POST /api/reels` (or Telegram) normalizes the URL, dedupes it, inserts a `queued` row, and puts its ID on the worker queue.
+1. **Intake** — `POST /api/reels` (from the web UI, the Android share app, or Telegram) normalizes the URL, dedupes it, inserts a `queued` row, and puts its ID on the worker queue.
 2. **Download** — `yt-dlp` downloads the best video up to 720p plus its info JSON into `data/media/<id>/`. If that fails, direct image URLs and `og:image` pages are tried (video pages stop there instead of saving a thumbnail).
 3. **Probe + speech** — `ffprobe` finds duration and streams; for video with audio, `ffmpeg` extracts 16 kHz mono WAV (deleted after use) and Parakeet/Whisper transcribes it.
 4. **Frames** — `ffmpeg` grabs up to `MAX_FRAMES` JPEGs spread evenly across the duration (or saves the image itself for photo posts), plus a `thumb.jpg` for cards.
@@ -129,6 +156,7 @@ The suite covers URL normalization, Open Graph parsing, frame timing, DB filters
 
 ```
 run.py                  # starts uvicorn with settings from .env
+android/                # tiny Android share-sheet app (offline queue + retry)
 app/
   config.py             # env + tiny .env loader
   db.py                 # SQLite schema, dedupe, filters, categories

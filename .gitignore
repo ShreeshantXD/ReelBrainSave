@@ -13,6 +13,12 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
+# Android build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+
 # Editors / OS
 .vscode/
 .idea/

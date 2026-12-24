@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ReelBrainSave</string>
+    <string name="tagline">Share a reel. Notes appear on your laptop.</string>
+    <string name="server_label">Laptop server address</string>
+    <string name="server_hint">http://192.168.1.20:8765</string>
+    <string name="save">Save</string>
+    <string name="send_now">Send now</string>
+    <string name="sending">Sending…</string>
+    <string name="pending_title">Waiting to send</string>
+    <string name="pending_empty">Nothing waiting. Share an Instagram reel or post and pick ReelBrainSave.</string>
+    <string name="history_title">Recent</string>
+    <string name="server_help">Start the server with HOST=0.0.0.0 in .env, then enter this laptop\'s Wi-Fi address here. Links you share are kept on the phone until the server is reachable.</string>
+</resources>
