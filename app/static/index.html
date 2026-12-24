@@ -3,53 +3,83 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f4d3a">
   <meta name="description" content="ReelBrainSave turns reels you share into notes you will actually reread.">
   <title>ReelBrainSave</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23cf4a2c'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-size='42' font-weight='700' text-anchor='middle' fill='%23fff8ef'%3ER%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231f4d3a'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23fffdf8'/%3E%3Cpath d='M28 23.5 28 40.5 41 32Z' fill='%231f4d3a'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="logo" aria-hidden="true">R</div>
-      <div>
-        <h1>ReelBrainSave</h1>
-        <p>Reels you save, turned into notes you will actually reread.</p>
-      </div>
+  <div class="app-shell">
+    <aside class="rail">
+      <a class="brand" href="/" aria-label="ReelBrainSave home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7.5" fill="currentColor" opacity="0.95"/><path d="M10.4 8.6 10.4 15.4 15.8 12Z" fill="#1f4d3a"/></svg>
+        </span>
+        <span class="brand-text">
+          <strong>ReelBrainSave</strong>
+          <small>Reels into readable notes</small>
+        </span>
+      </a>
+
+      <nav class="rail-nav" aria-label="Categories">
+        <p class="rail-label">Library</p>
+        <div id="categories" class="cat-list"></div>
+      </nav>
+
+      <p class="rail-note">
+        Share reels from your phone with the <strong>ReelBrainSave</strong> Android app — even when this laptop is off.
+      </p>
+    </aside>
+
+    <div class="workspace">
+      <header class="commandbar">
+        <form id="save-form" class="save-form" autocomplete="off">
+          <label class="sr-only" for="url-input">Instagram reel or post link</label>
+          <svg class="form-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L11 5"/>
+            <path d="M14 11a5 5 0 0 0-7.07 0L4.81 13.12a5 5 0 0 0 7.07 7.07L13 19"/>
+          </svg>
+          <input id="url-input" type="url" placeholder="Paste an Instagram reel or post link..." required>
+          <button type="submit">Save link</button>
+        </form>
+
+        <div class="toolbar-row">
+          <div class="search-field">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+            </svg>
+            <label class="sr-only" for="search">Search library</label>
+            <input id="search" type="search" placeholder="Search notes, transcripts, tags..." autocomplete="off">
+            <kbd aria-hidden="true">/</kbd>
+          </div>
+          <span id="count" class="count" aria-live="polite"></span>
+        </div>
+      </header>
+
+      <main class="content">
+        <div id="filter-bar" class="filter-bar" hidden></div>
+        <section id="grid" class="grid" aria-live="polite"></section>
+        <div id="empty" class="empty" hidden></div>
+      </main>
     </div>
-    <form id="save-form" class="save-form">
-      <label class="sr-only" for="url-input">Reel or post link</label>
-      <input id="url-input" type="url" placeholder="Paste an Instagram reel or post link..." autocomplete="off" required>
-      <button type="submit">Save link</button>
-    </form>
-  </header>
+  </div>
 
   <p id="toast" class="toast" role="status" aria-live="polite"></p>
 
-  <div class="layout">
-    <aside class="sidebar">
-      <h2 class="side-title">Categories</h2>
-      <nav id="categories" aria-label="Categories"></nav>
-      <p class="hint">Tip: share reels from your phone with the ReelBrainSave Android app, or set up the Telegram bot. Both are in the README.</p>
-    </aside>
-
-    <main>
-      <div class="toolbar">
-        <label class="sr-only" for="search">Search library</label>
-        <input id="search" type="search" placeholder="Search titles, notes, transcripts..." autocomplete="off">
-        <span id="count" class="count"></span>
-      </div>
-      <section id="grid" class="grid" aria-live="polite"></section>
-      <div id="empty" class="empty" hidden></div>
-    </main>
-  </div>
-
-  <div id="modal" class="modal" hidden>
-    <div class="modal-backdrop" data-close></div>
-    <article class="sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <button class="close" type="button" data-close aria-label="Close details">&times;</button>
-      <div id="modal-body"></div>
-    </article>
+  <div id="modal" class="drawer" hidden>
+    <div class="drawer-backdrop" data-close></div>
+    <section class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <header class="drawer-bar">
+        <div id="drawer-kicker" class="kicker"></div>
+        <button class="icon-btn" type="button" data-close aria-label="Close details">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6 18 18M18 6 6 18"/>
+          </svg>
+        </button>
+      </header>
+      <div id="modal-body" class="drawer-body"></div>
+    </section>
   </div>
 
   <script src="/static/app.js"></script>

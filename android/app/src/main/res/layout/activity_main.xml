@@ -2,9 +2,9 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/paper"
+    android:background="@color/canvas"
     android:orientation="vertical"
-    android:padding="20dp">
+    android:padding="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -12,16 +12,12 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <TextView
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="@drawable/bg_logo"
-            android:fontFamily="serif"
-            android:gravity="center"
-            android:text="R"
-            android:textColor="@color/white"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/ic_brand" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -36,7 +32,7 @@
                 android:fontFamily="serif"
                 android:text="@string/app_name"
                 android:textColor="@color/ink"
-                android:textSize="22sp"
+                android:textSize="19sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -44,43 +40,46 @@
                 android:layout_height="wrap_content"
                 android:text="@string/tagline"
                 android:textColor="@color/muted"
-                android:textSize="13sp" />
+                android:textSize="11.5sp" />
         </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:orientation="horizontal">
+        android:layout_marginTop="16dp"
+        android:background="@drawable/bg_tab_track"
+        android:orientation="horizontal"
+        android:padding="3dp">
 
         <Button
             android:id="@+id/tabShare"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/bg_button_primary"
-            android:minHeight="44dp"
+            android:background="@drawable/bg_tab_active"
+            android:minHeight="40dp"
+            android:minWidth="0dp"
             android:stateListAnimator="@null"
             android:text="@string/tab_share"
             android:textAllCaps="false"
-            android:textColor="@color/white"
-            android:textSize="14sp"
+            android:textColor="@color/ink"
+            android:textSize="13.5sp"
             android:textStyle="bold" />
 
         <Button
             android:id="@+id/tabNotes"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_button_secondary"
-            android:minHeight="44dp"
+            android:background="@drawable/bg_tab_inactive"
+            android:minHeight="40dp"
+            android:minWidth="0dp"
             android:stateListAnimator="@null"
             android:text="@string/tab_notes"
             android:textAllCaps="false"
-            android:textColor="@color/ink"
-            android:textSize="14sp"
+            android:textColor="@color/muted"
+            android:textSize="13.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -93,43 +92,43 @@
         android:lineSpacingExtra="2dp"
         android:padding="12dp"
         android:textColor="@color/ink_soft"
-        android:textSize="13.5sp"
+        android:textSize="13sp"
         android:visibility="gone" />
 
     <ScrollView
         android:id="@+id/shareView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginTop="12dp"
         android:layout_weight="1"
         android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingTop="14dp">
+            android:orientation="vertical">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_row"
                 android:orientation="vertical"
-                android:padding="14dp">
+                android:padding="16dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:letterSpacing="0.06"
+                    android:letterSpacing="0.12"
                     android:text="@string/server_label"
                     android:textAllCaps="true"
                     android:textColor="@color/muted"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="10dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -143,11 +142,11 @@
                         android:imeOptions="actionDone"
                         android:inputType="textUri"
                         android:maxLines="1"
-                        android:padding="12dp"
+                        android:padding="11dp"
                         android:singleLine="true"
                         android:textColor="@color/ink"
                         android:textColorHint="@color/muted"
-                        android:textSize="14sp" />
+                        android:textSize="13.5sp" />
 
                     <Button
                         android:id="@+id/saveButton"
@@ -163,14 +162,14 @@
                         android:text="@string/save"
                         android:textAllCaps="false"
                         android:textColor="@color/white"
-                        android:textSize="14sp"
+                        android:textSize="13.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="10dp"
                     android:lineSpacingExtra="2dp"
                     android:text="@string/server_help"
                     android:textColor="@color/muted"
@@ -180,10 +179,10 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="12dp"
                 android:background="@drawable/bg_row"
                 android:orientation="vertical"
-                android:padding="14dp">
+                android:padding="16dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -206,12 +205,12 @@
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_pill_pending"
                         android:paddingStart="10dp"
-                        android:paddingTop="2dp"
+                        android:paddingTop="3dp"
                         android:paddingEnd="10dp"
-                        android:paddingBottom="2dp"
+                        android:paddingBottom="3dp"
                         android:text="0"
                         android:textColor="@color/amber"
-                        android:textSize="12sp"
+                        android:textSize="11.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -223,7 +222,7 @@
                     android:lineSpacingExtra="2dp"
                     android:text="@string/pending_empty"
                     android:textColor="@color/muted"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
 
                 <LinearLayout
                     android:id="@+id/pendingList"
@@ -236,14 +235,15 @@
                     android:id="@+id/syncButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="8dp"
                     android:background="@drawable/bg_button_secondary"
                     android:minHeight="44dp"
+                    android:minWidth="0dp"
                     android:stateListAnimator="@null"
                     android:text="@string/send_now"
                     android:textAllCaps="false"
                     android:textColor="@color/ink"
-                    android:textSize="14sp"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -251,18 +251,20 @@
                 android:id="@+id/historyCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="12dp"
                 android:background="@drawable/bg_row"
                 android:orientation="vertical"
-                android:padding="14dp"
+                android:padding="16dp"
                 android:visibility="gone">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:letterSpacing="0.12"
                     android:text="@string/history_title"
-                    android:textColor="@color/ink"
-                    android:textSize="15sp"
+                    android:textAllCaps="true"
+                    android:textColor="@color/muted"
+                    android:textSize="10.5sp"
                     android:textStyle="bold" />
 
                 <LinearLayout
@@ -281,6 +283,6 @@
         android:layout_height="0dp"
         android:layout_marginTop="12dp"
         android:layout_weight="1"
-        android:background="@drawable/bg_row"
+        android:background="@color/surface"
         android:visibility="gone" />
 </LinearLayout>

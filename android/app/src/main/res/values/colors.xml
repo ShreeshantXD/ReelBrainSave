@@ -1,22 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="paper">#F4EFE4</color>
-    <color name="card">#FFFDF8</color>
-    <color name="ink">#201C16</color>
-    <color name="ink_soft">#554D40</color>
-    <color name="muted">#7D7364</color>
-    <color name="line">#DDD3C2</color>
-    <color name="line_strong">#C9BCA7</color>
-    <color name="accent">#CF4A2C</color>
-    <color name="accent_deep">#A8371E</color>
-    <color name="moss">#3E6B4F</color>
-    <color name="moss_dark">#2C5039</color>
-    <color name="moss_bg">#DCEBE0</color>
-    <color name="amber">#B0721A</color>
-    <color name="amber_bg">#F6E7C8</color>
-    <color name="danger">#A83226</color>
-    <color name="danger_bg">#F6DCD7</color>
-    <color name="info_bg">#ECE5D8</color>
+    <!-- Palette shared with the web UI -->
+    <color name="canvas">#F7F5F0</color>
+    <color name="paper">#F7F5F0</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="card">#FFFFFF</color>
+    <color name="info_bg">#F1EEE7</color>
+    <color name="ink">#171A1F</color>
+    <color name="ink_soft">#444B55</color>
+    <color name="muted">#727B87</color>
+    <color name="line">#E5E2DA</color>
+    <color name="line_strong">#CFC9BD</color>
+
+    <color name="moss">#1F4D3A</color>
+    <color name="moss_dark">#163A2B</color>
+    <color name="moss_bg">#E7F0EB</color>
+    <color name="amber">#9A5B08</color>
+    <color name="amber_bg">#FBF1DE</color>
+    <color name="danger">#B42318</color>
+    <color name="danger_bg">#FBEAE7</color>
     <color name="white">#FFFFFF</color>
-    <color name="ic_launcher_bg">#CF4A2C</color>
+    <color name="ic_launcher_bg">#1F4D3A</color>
 </resources>

@@ -135,10 +135,10 @@ public class MainActivity extends Activity {
         showingLibrary = notes;
         shareView.setVisibility(notes ? View.GONE : View.VISIBLE);
         libraryView.setVisibility(notes ? View.VISIBLE : View.GONE);
-        tabShare.setBackgroundResource(notes ? R.drawable.bg_button_secondary : R.drawable.bg_button_primary);
-        tabShare.setTextColor(getColor(notes ? R.color.ink : R.color.white));
-        tabNotes.setBackgroundResource(notes ? R.drawable.bg_button_primary : R.drawable.bg_button_secondary);
-        tabNotes.setTextColor(getColor(notes ? R.color.white : R.color.ink));
+        tabShare.setBackgroundResource(notes ? R.drawable.bg_tab_inactive : R.drawable.bg_tab_active);
+        tabShare.setTextColor(getColor(notes ? R.color.muted : R.color.ink));
+        tabNotes.setBackgroundResource(notes ? R.drawable.bg_tab_active : R.drawable.bg_tab_inactive);
+        tabNotes.setTextColor(getColor(notes ? R.color.ink : R.color.muted));
         if (notes) {
             banner.setVisibility(View.GONE);
         }
@@ -295,7 +295,7 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.VERTICAL);
         int padding = dp(12);
         row.setPadding(padding, padding, padding, padding);
-        row.setBackgroundResource(R.drawable.bg_row);
+        row.setBackgroundResource(R.drawable.bg_banner_info);
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         rowParams.bottomMargin = dp(8);
