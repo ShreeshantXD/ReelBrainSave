@@ -78,7 +78,8 @@ function safeUrl(value) {
 }
 
 function mediaUrl(reel, relPath) {
-  return `/media/${encodeURIComponent(reel.id)}/${String(relPath).split("/").map(encodeURIComponent).join("/")}`;
+  const base = reel.media_url || `/media/${encodeURIComponent(reel.id)}`;
+  return `${base}/${String(relPath).split("/").map(encodeURIComponent).join("/")}`;
 }
 
 function formatClock(seconds) {
@@ -296,7 +297,7 @@ function renderGrid() {
     const title = reelTitle(reel);
     const tags = (reel.tags || []).slice(0, 4).map((tag) => `<span class="tag">#${esc(tag)}</span>`).join("");
     const thumb = reel.status === "done"
-      ? `<img class="thumb" data-thumb loading="lazy" alt="" src="/media/${encodeURIComponent(reel.id)}/thumb.jpg">`
+      ? `<img class="thumb" data-thumb loading="lazy" alt="" src="${esc(mediaUrl(reel, "thumb.jpg"))}">`
       : "";
     return `
       <button type="button" class="card" data-id="${reel.id}" data-status="${esc(reel.status)}" aria-label="Open ${esc(title)}">

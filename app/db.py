@@ -2,6 +2,7 @@ import json
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Iterator
 
 from .config import get_settings
@@ -140,6 +141,19 @@ def update_reel(reel_id: int, **fields: Any) -> None:
     values.append(reel_id)
     with db() as conn:
         conn.execute(f"UPDATE reels SET {assignments} WHERE id = ?", values)
+
+
+def claim_reel(reel_id: int) -> bool:
+    with db() as conn:
+        cur = conn.execute(
+            "UPDATE reels SET status = 'downloading', error = NULL WHERE id = ? AND status = 'queued'",
+            (reel_id,),
+        )
+    return cur.rowcount == 1
+
+
+def save_media(media_key: str | None, workdir: Path, paths: list[Path]) -> None:
+    """Local images are served straight from the work folder."""
 
 
 def requeue_reel(reel_id: int) -> dict[str, Any] | None:

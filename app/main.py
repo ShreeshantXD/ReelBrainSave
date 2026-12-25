@@ -3,17 +3,19 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import db
+from . import store as db
 from .config import get_settings
 from .media import normalize_url
 from .pipeline import Pipeline
+from .supabase_db import CloudError
 from .telegram_bot import TelegramBot
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # it logs full URLs, Telegram token included
 log = logging.getLogger("reelbrainsave")
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -24,15 +26,16 @@ class ReelIn(BaseModel):
 
 def create_app(start_worker: bool = True) -> FastAPI:
     settings = get_settings()
-    media_dir = settings.data_dir / "media"
+    media_dir = settings.media_dir
     media_dir.mkdir(parents=True, exist_ok=True)
     pipeline = Pipeline()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         db.init_db()
-        for reel_id in db.recover_pending():
-            pipeline.enqueue(reel_id)
+        if not settings.cloud:  # the worker polls Supabase itself, so starting offline is fine
+            for reel_id in db.recover_pending():
+                pipeline.enqueue(reel_id)
         if start_worker:
             pipeline.start()
         bot = None
@@ -49,6 +52,11 @@ def create_app(start_worker: bool = True) -> FastAPI:
     app.state.pipeline = pipeline
     app.mount("/media", StaticFiles(directory=str(media_dir)), name="media")
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+    @app.exception_handler(CloudError)
+    def cloud_unavailable(request, exc: CloudError):
+        log.warning("%s", exc)
+        return JSONResponse(status_code=503, content={"detail": "Could not reach Supabase. Try again shortly."})
 
     @app.get("/")
     def index():
