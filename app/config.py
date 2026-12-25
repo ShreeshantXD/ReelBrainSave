@@ -45,6 +45,15 @@ class Settings:
     supabase_anon_key: str
     supabase_service_key: str
 
+    @property
+    def cloud(self) -> bool:
+        return bool(self.supabase_url)
+
+    @property
+    def media_dir(self) -> Path:
+        # Cloud IDs restart at 1, so they must never share folders with the SQLite library.
+        return self.data_dir / ("media-cloud" if self.cloud else "media")
+
 
 def _int(name: str, default: int) -> int:
     value = os.getenv(name, "").strip()
@@ -65,6 +74,10 @@ def get_settings() -> Settings:
         allowed_chats = frozenset(int(part) for part in allowed.split(",") if part)
     except ValueError as exc:
         raise ValueError("TELEGRAM_ALLOWED_CHAT_IDS must be comma-separated integer chat IDs") from exc
+    supabase_url = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
+    supabase_service_key = (os.getenv("SUPABASE_SERVICE_KEY") or "").strip()
+    if bool(supabase_url) != bool(supabase_service_key):
+        raise ValueError("Set both SUPABASE_URL and SUPABASE_SERVICE_KEY, or leave both empty")
     return Settings(
         data_dir=data_dir.resolve(),
         ollama_url=(os.getenv("OLLAMA_URL") or "http://127.0.0.1:11434").rstrip("/"),
@@ -81,7 +94,7 @@ def get_settings() -> Settings:
         telegram_allowed_chats=allowed_chats,
         host=os.getenv("HOST") or "127.0.0.1",
         port=_int("PORT", 8765),
-        supabase_url=(os.getenv("SUPABASE_URL") or "").strip().rstrip("/"),
+        supabase_url=supabase_url,
         supabase_anon_key=(os.getenv("SUPABASE_ANON_KEY") or "").strip(),
-        supabase_service_key=(os.getenv("SUPABASE_SERVICE_KEY") or "").strip(),
+        supabase_service_key=supabase_service_key,
     )

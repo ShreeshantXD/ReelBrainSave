@@ -4,7 +4,7 @@
 
 ReelBrainSave is a local-first "reel knowledge library". Share an Instagram reel or post link through its web UI (or optional Telegram bot), and your laptop downloads it, transcribes the speech locally, samples frames intelligently, and asks a local vision model to write a short, searchable note: title, summary, key points, action items, smart categories, and tags.
 
-Everything runs on your machine: media downloads with `yt-dlp`, speech is recognized with Parakeet V2 (`onnx-asr`, or faster-whisper as a fallback), and frames + transcript are analyzed by `qwen3.5:4b` through Ollama. Notes live in a single SQLite file and are browsable from a small vanilla HTML/CSS/JS UI.
+By default everything runs on your machine: media downloads with `yt-dlp`, speech is recognized with Parakeet V2 (`onnx-asr`, or faster-whisper as a fallback), and frames + transcript are analyzed by `qwen3.5:4b` through Ollama. Notes live in a single SQLite file and are browsable from a small vanilla HTML/CSS/JS UI.
 
 ## What you get
 
@@ -53,9 +53,38 @@ If PowerShell blocks activation, either run `Set-ExecutionPolicy -Scope CurrentU
 - Public reels usually download anonymously. If Instagram asks for a login or rate-limits you, export cookies from a logged-in browser as a Netscape `cookies.txt` file and point `YTDLP_COOKIES` at it.
 - Photo posts (no video) use the image itself, or the page's `og:image`/`og:description` when `yt-dlp` can't fetch them. Video pages are never silently downgraded to a thumbnail.
 
+## Supabase sync (use it from any network)
+
+By default everything stays in SQLite on your laptop. With a free Supabase project, your phone can add links and read notes from anywhere, even while the laptop is off. The laptop still does all the processing, and picks up waiting links when it is on.
+
+1. Create a project at [supabase.com](https://supabase.com/dashboard).
+2. Open **SQL Editor**, paste all of `supabase_schema.sql`, and run it. This also creates the `media` storage bucket.
+3. In **Project Settings → API Keys**, copy the keys into `.env`:
+
+   ```
+   SUPABASE_URL=https://<project>.supabase.co
+   SUPABASE_ANON_KEY=<publishable or anon key>
+   SUPABASE_SERVICE_KEY=<secret or service_role key>
+   ```
+
+   The service key gives full access. Keep it only in `.env` on the laptop.
+4. Copy your existing notes up (optional; local files are not changed), then print the phone's connection code:
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m app.cloud import
+   .\.venv\Scripts\python.exe -m app.cloud pair
+   ```
+5. Start `python run.py`, and paste the connection code into the phone app.
+
+What is stored where: notes, transcripts, thumbnails and frames go to Supabase; downloaded videos stay in `data/media-cloud/`. Notes need the private key inside the connection code. Images are served by plain URL from random, unlisted folders, so anyone given an image URL can open it. To cut off a lost phone, run `update phone_access set phone_key = replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');` in the SQL Editor and pair again.
+
+Run the worker on one laptop only. To go back to local mode, empty the `SUPABASE_*` values.
+
 ## Share from your phone (Android app)
 
-`android/` is a tiny Android share-sheet app: open an Instagram reel or post → **Share** → **ReelBrainSave**. The link is saved on the phone first, then sent to your laptop's `POST /api/reels`, so it is not lost when the laptop is off.
+`android/` is a tiny Android share-sheet app: open an Instagram reel or post → **Share** → **ReelBrainSave**. The link is saved on the phone first, then sent, so it is not lost when you are offline.
+
+With Supabase, do steps 3 to 5 below and paste the connection code in step 4. Steps 1 and 2 are only for using the laptop directly over Wi-Fi.
 
 1. Let the server listen on your network. In `.env` set `HOST=0.0.0.0` (keep `PORT=8765`), then start `python run.py`. On startup it prints the `http://<laptop-ip>:8765` address to type into the phone app.
 2. Allow the port once in Windows Firewall (Private network only):
@@ -73,9 +102,9 @@ If PowerShell blocks activation, either run `Set-ExecutionPolicy -Scope CurrentU
    ```
 
    The APK is `android\app\build\outputs\apk\debug\app-debug.apk`. Copy it to the phone (USB, Drive, chat to yourself) and install it (allow installing unknown apps for the file manager/browser you use). Or press Run in Android Studio with the phone plugged in.
-4. Open **ReelBrainSave** once, enter `http://<laptop-ip>:8765`, and tap **Save**.
+4. Open **ReelBrainSave** once, paste the connection code (or enter `http://<laptop-ip>:8765`), and tap **Save**.
 5. Share any reel/post link to **ReelBrainSave**. It sends immediately when the laptop is reachable. When the laptop is off, the link stays in **Waiting to send** on the phone and is retried automatically when the app is reopened, when you share another link, and by a background job about every 15 minutes while the phone has a network. Once the server receives it, it is queued and processed like any web submission (the server also re-queues pending work on its own restart).
-6. Tap the **Notes** tab in the app to open the full library (search, categories, note summaries, frames, transcript) on your phone. It loads the web UI from your laptop, so the laptop needs to be on; the **Share** tab keeps working offline.
+6. Tap the **Notes** tab in the app to open the full library (search, categories, note summaries, frames, transcript) on your phone. With Supabase it works on any network with the laptop off; over Wi-Fi the laptop needs to be on. The **Share** tab keeps working offline.
 
 Notes:
 - Android's background scheduler is best-effort; aggressive battery savers may delay the periodic retry. Opening the app or tapping **Send now** always retries right away.
@@ -108,6 +137,7 @@ All settings come from environment variables or a simple `.env` file in the repo
 | `YTDLP_COOKIES` | empty | Path to a Netscape `cookies.txt` for `yt-dlp`. |
 | `TELEGRAM_BOT_TOKEN` | empty | Enables Telegram long-polling when set. |
 | `TELEGRAM_ALLOWED_CHAT_IDS` | empty | Comma-separated chat IDs allowed to use the bot. |
+| `SUPABASE_URL` / `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_KEY` | empty | Optional cloud sync; empty keeps everything in SQLite. |
 | `HOST` / `PORT` | `127.0.0.1` / `8765` | Web server binding. Set `HOST=0.0.0.0` for the Android share app, only on a trusted network. |
 
 ## How it works
@@ -157,10 +187,13 @@ The suite covers URL normalization, Open Graph parsing, frame timing, DB filters
 
 ```
 run.py                  # starts uvicorn with settings from .env
-android/                # tiny Android share-sheet app (offline queue + retry)
+android/                # Android app: share sheet, offline queue, notes
 app/
   config.py             # env + tiny .env loader
   db.py                 # SQLite schema, dedupe, filters, categories
+  supabase_db.py        # the same functions over Supabase REST + Storage
+  store.py              # picks SQLite or Supabase from .env
+  cloud.py              # `python -m app.cloud pair|import`
   media.py              # URL normalization, yt-dlp/image download, ffmpeg frames
   asr.py                # Parakeet V2 (onnx-asr) / Whisper (faster-whisper)
   llm.py                # Ollama vision prompt + JSON normalization/fallback

@@ -8,19 +8,13 @@ import android.content.Context;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.ConnectException;
-import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
-import java.net.URL;
 import java.net.UnknownHostException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/** Posts queued links to the ReelBrainSave server; failed network calls stay queued for retry. */
+/** Posts queued links to Supabase or the laptop; failed network calls stay queued for retry. */
 public final class SyncEngine {
     private static final int JOB_ID = 4201;
     private static final long PERIOD_MS = 15 * 60 * 1000L;
@@ -41,51 +35,36 @@ public final class SyncEngine {
         if (pending.isEmpty()) {
             return result;
         }
-        String server = QueueStore.getServerUrl(context);
-        if (server.isEmpty()) {
+        Server server = QueueStore.getServer(context);
+        if (server == null) {
             result.remaining = pending.size();
-            result.error = "No server address set";
+            result.error = "No connection set";
             return result;
         }
         for (QueueStore.LinkItem item : pending) {
-            HttpURLConnection connection = null;
             try {
-                URL endpoint = new URL(server + "/api/reels");
-                connection = (HttpURLConnection) endpoint.openConnection();
-                connection.setConnectTimeout(4000);
-                connection.setReadTimeout(15000);
-                connection.setRequestMethod("POST");
-                connection.setDoOutput(true);
-                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                connection.setRequestProperty("Accept", "application/json");
-                byte[] body = new JSONObject().put("url", item.url).toString().getBytes(StandardCharsets.UTF_8);
-                connection.setFixedLengthStreamingMode(body.length);
-                try (OutputStream output = connection.getOutputStream()) {
-                    output.write(body);
-                }
-                int code = connection.getResponseCode();
-                String response = readBody(code >= 400 ? connection.getErrorStream() : connection.getInputStream());
-                if (code >= 200 && code < 300) {
+                String body = server.cloud
+                        ? new JSONObject().put("p_url", LinkParser.normalizeUrl(item.url)).toString()
+                        : new JSONObject().put("url", item.url).toString();
+                Server.Response response = server.request(server.cloud ? "/rest/v1/rpc/add_reel" : "/api/reels", body);
+                if (response.ok()) {
                     QueueStore.removePending(context, item.url);
                     QueueStore.addHistory(context, item.url, true, "Queued on ReelBrainSave");
                     result.sent++;
-                } else if (code >= 400 && code < 500) {
-                    String detail = errorDetail(response, code);
+                } else if (response.code == 400 || response.code == 422) {
+                    String detail = errorDetail(response);
                     QueueStore.removePending(context, item.url);
                     QueueStore.addHistory(context, item.url, false, detail);
                     result.rejected++;
                     result.error = detail;
                 } else {
-                    result.error = "Server error " + code;
+                    // Only a bad link is dropped; a wrong key or address must not lose the queue.
+                    result.error = errorDetail(response);
                     break;
                 }
             } catch (IOException | JSONException exc) {
                 result.error = friendlyError(exc);
                 break;
-            } finally {
-                if (connection != null) {
-                    connection.disconnect();
-                }
             }
         }
         result.remaining = QueueStore.getPending(context).size();
@@ -116,44 +95,31 @@ public final class SyncEngine {
         }
     }
 
-    private static String readBody(InputStream stream) {
-        if (stream == null) {
-            return "";
+    static String errorDetail(Server.Response response) {
+        if (response.code == 401 || response.code == 403) {
+            return "Connection code not accepted";
         }
-        try (InputStream input = stream; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[1024];
-            int total = 0;
-            int read;
-            while (total < 4096 && (read = input.read(buffer)) != -1) {
-                output.write(buffer, 0, read);
-                total += read;
-            }
-            return output.toString(StandardCharsets.UTF_8.name());
-        } catch (IOException exc) {
-            return "";
-        }
-    }
-
-    private static String errorDetail(String body, int code) {
+        String body = response.body.trim();
         String detail = "";
-        if (body != null && body.trim().startsWith("{")) {
+        if (body.startsWith("{")) {
             try {
-                detail = new JSONObject(body).optString("detail", "");
+                JSONObject json = new JSONObject(body);
+                detail = json.optString("detail", json.optString("message", ""));
             } catch (JSONException ignored) {
                 detail = "";
             }
         }
         if (detail.isEmpty()) {
-            detail = body == null ? "" : body.trim();
+            detail = body;
         }
         if (detail.isEmpty()) {
-            detail = "HTTP " + code;
+            detail = "HTTP " + response.code;
         }
         detail = detail.replaceAll("\\s+", " ").trim();
         return detail.length() > 160 ? detail.substring(0, 157) + "..." : detail;
     }
 
-    private static String friendlyError(Exception exc) {
+    static String friendlyError(Exception exc) {
         if (exc instanceof SocketTimeoutException) {
             return "Connection timed out";
         }

@@ -34,6 +34,35 @@ public class LinkParserTest {
         assertTrue(LinkParser.extractUrls(null).isEmpty());
     }
 
+    /** Starts with the cases of test_normalize_url in tests/test_core.py. */
+    @Test
+    public void normalizesReelUrlLikeTheLaptop() {
+        String[][] cases = {
+            {"https://www.instagram.com/reel/ABC123/?igsh=xyz&utm_source=ig#frag", "https://www.instagram.com/reel/ABC123"},
+            {"HTTPS://WWW.Instagram.com/p/XYZ/", "https://www.instagram.com/p/XYZ"},
+            {"https://example.com/watch?v=1&utm_medium=x&gclid=z", "https://example.com/watch?v=1"},
+            {"https://example.com/", "https://example.com/"},
+            {"https://example.com?q=a%20b*~&empty&bad=%", "https://example.com/?q=a+b%2A~&empty=&bad=%"},
+        };
+        for (String[] pair : cases) {
+            assertEquals(pair[1], LinkParser.normalizeUrl(pair[0]));
+        }
+    }
+
+    @Test
+    public void parsesConnectionCodeOrLaptopAddress() {
+        Server cloud = Server.parse(" reelbrainsave:https://x.supabase.co/|anon\n|phone ");
+        assertTrue(cloud.cloud);
+        assertEquals("https://x.supabase.co", cloud.base);
+        assertEquals("reelbrainsave:https://x.supabase.co|anon|phone", cloud.encode());
+        assertEquals(cloud.encode(), Server.parse(cloud.encode()).encode());
+        assertEquals("http://192.168.1.20:8765", Server.parse("http://192.168.1.20:8765/").encode());
+        assertNull(Server.parse("reelbrainsave:http://x.supabase.co|anon|phone"));
+        assertNull(Server.parse("reelbrainsave:https://x.supabase.co|anon"));
+        assertNull(Server.parse(""));
+        assertNull(Server.parse(null));
+    }
+
     @Test
     public void normalizesServerUrl() {
         assertEquals("http://192.168.1.20:8765", LinkParser.normalizeServerUrl("  http://192.168.1.20:8765///  "));

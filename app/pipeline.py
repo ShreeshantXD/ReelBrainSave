@@ -3,10 +3,13 @@ import queue
 import shutil
 import threading
 
-from . import asr, db, llm, media
+from . import asr, llm, media
+from . import store as db
 from .config import get_settings
 
 log = logging.getLogger("reelbrainsave.pipeline")
+POLL_SECONDS = 4
+MAX_BACKOFF_SECONDS = 60
 
 
 class Pipeline:
@@ -34,8 +37,14 @@ class Pipeline:
             self._thread.join(timeout=5)
 
     def _run(self) -> None:
+        cloud = get_settings().cloud
+        delay = 0
         while not self._stopping.is_set():
-            reel_id = self._queue.get()
+            try:
+                reel_id = self._queue.get(timeout=delay if cloud else None)
+            except queue.Empty:
+                delay = self._poll_cloud(delay)
+                continue
             if reel_id is None:
                 break
             try:
@@ -47,17 +56,26 @@ class Pipeline:
                 except Exception:
                     log.exception("Could not record failure for reel %s", reel_id)
 
+    def _poll_cloud(self, delay: int) -> int:
+        """Queue links added by the phone; returns the seconds to wait before the next poll."""
+        try:
+            for reel_id in db.recover_pending():
+                self.enqueue(reel_id)
+        except Exception as exc:
+            log.warning("Could not check Supabase for new links: %s", exc)
+            return min(max(delay, POLL_SECONDS) * 2, MAX_BACKOFF_SECONDS)
+        return POLL_SECONDS
+
     def process(self, reel_id: int) -> None:
         reel = db.get_reel(reel_id)
-        if not reel or reel["status"] != "queued":
+        if not reel or not db.claim_reel(reel_id):
             return
         settings = get_settings()
-        workdir = settings.data_dir / "media" / str(reel_id)
-        if workdir.exists():
-            shutil.rmtree(workdir, ignore_errors=True)
-        workdir.mkdir(parents=True, exist_ok=True)
+        workdir = settings.media_dir / str(reel_id)
         try:
-            db.update_reel(reel_id, status="downloading", error=None)
+            if workdir.exists():
+                shutil.rmtree(workdir, ignore_errors=True)
+            workdir.mkdir(parents=True, exist_ok=True)
             downloaded = media.download(reel["url"], workdir, settings.ytdlp_cookies)
             probed = media.probe_media(downloaded["path"])
             kind = probed["kind"]
@@ -91,6 +109,7 @@ class Pipeline:
             )
             thumb_path = workdir / "thumb.jpg"
             shutil.copyfile(frames[0], thumb_path)
+            db.save_media(reel.get("media_key"), workdir, [thumb_path, *frames])
             frame_rel = [path.relative_to(workdir).as_posix() for path in frames]
 
             db.update_reel(reel_id, status="analyzing", transcript=transcript, frames=frame_rel)

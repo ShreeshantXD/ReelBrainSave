@@ -4,7 +4,7 @@ import threading
 
 import httpx
 
-from . import db
+from . import store as db
 from .config import get_settings
 from .media import normalize_url
 

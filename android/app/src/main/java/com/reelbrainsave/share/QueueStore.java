@@ -44,8 +44,13 @@ public final class QueueStore {
         return prefs(context).getString(KEY_SERVER, "");
     }
 
-    public static synchronized void setServerUrl(Context context, String normalizedUrl) {
-        prefs(context).edit().putString(KEY_SERVER, normalizedUrl).commit();
+    /** The saved server, or null when none is set. */
+    public static Server getServer(Context context) {
+        return Server.parse(getServerUrl(context));
+    }
+
+    public static synchronized void setServer(Context context, Server server) {
+        prefs(context).edit().putString(KEY_SERVER, server.encode()).commit();
     }
 
     /** Adds new links to the front of the pending queue and returns how many were added. */

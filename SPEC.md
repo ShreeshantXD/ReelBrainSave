@@ -1,6 +1,7 @@
 # ReelBrainSave — Supabase Sync + Native Android Dashboard Spec
 
-Status: proposal, not implemented. Current app still uses local SQLite + laptop-hosted web UI.
+Status: implemented in code. SQLite stays the default; setting the Supabase values in `.env` switches to the cloud.
+Still open: a run against a real Supabase project and a smoke test on a physical phone.
 
 ## 1. Goal
 
@@ -11,7 +12,7 @@ Status: proposal, not implemented. Current app still uses local SQLite + laptop-
 
 Non-goals for phase 1: user accounts/login, multi-user sharing, moving local models off the laptop.
 
-## 2. Current architecture (baseline)
+## 2. Original architecture (still used without Supabase)
 
 ```
 Android app (Share tab)
@@ -24,13 +25,13 @@ Laptop FastAPI (app/main.py)
   └─ serves web UI from app/static
 ```
 
-Android Notes tab currently loads `http://<laptop-ip>:8765/` in a WebView — breaks when laptop IP changes, laptop is off, or network differs.
+The Android Notes tab used to load `http://<laptop-ip>:8765/` in a WebView, which broke when the laptop IP changed, the laptop was off, or the network differed.
 
 ## 3. Target architecture
 
 ```
 Android app
-  ├─ Share sheet → insert row in Supabase reels (status='queued', url unique)
+  ├─ Share sheet → call add_reel() in Supabase (status='queued', url unique)
   ├─ Dashboard / detail → query Supabase REST directly + storage public URLs
   └─ Offline outbox still kept for no-network case
 
@@ -38,27 +39,28 @@ Laptop worker (app/pipeline.py + new app/supabase_db.py)
   ├─ Poll Supabase for status='queued' (and recover stale 'downloading/transcribing/analyzing' rows)
   ├─ Claim row by setting status='downloading' (lease; no double processing)
   ├─ Download, transcribe, extract frames, analyze with local Ollama (unchanged)
-  ├─ Upload media/{reel_id}/thumb.jpg + frames/*.jpg to Supabase Storage bucket "media"
+  ├─ Upload {media_key}/thumb.jpg + frames/*.jpg to Supabase Storage bucket "media"
   └─ Update row: status='done', metadata, summary, key_points, action_items, tags, transcript, frames paths
 
 Web UI (app/static) — kept as laptop-side dashboard, backed by Supabase instead of SQLite.
 Laptop FastAPI — kept for LAN/offline fallback and as the worker host; API shapes unchanged.
 ```
 
-## 4. Database schema
+## 4. Database schema and access
 
-Postgres schema already drafted in `supabase_schema.sql`. Table `reels` mirrors `app/db.py`:
+`supabase_schema.sql` is the source of truth. Table `reels` mirrors `app/db.py`, plus:
 
-- `id` bigint identity PK, `url` text unique, `status` text
-- `error`, `source_title`, `source_description`, `creator`, `duration` double, `source_type`
-- `title`, `summary`, `category`, `subcategory`, `transcript`, `created_at` timestamptz, `processed_at` timestamptz
-- JSONB arrays: `key_points`, `action_items`, `tags`, `frames`
-- Indexes on `status`, `category`
+- `media_key` UUID: the reel's unguessable folder in Storage
+- `search_text`: generated column used for search
+- view `reel_categories`: category counts
 
-RLS: public SELECT, public INSERT (anon key). Worker uses service-role key (bypasses RLS) for UPDATE + Storage uploads.
-If retry from phone is allowed with anon key, add a constrained UPDATE policy (or route retry through laptop API).
+Access. The repo is public and the anon key ships to the phone, so the anon key alone grants nothing:
 
-Storage: public bucket `media`, object keys `{reel_id}/thumb.jpg`, `{reel_id}/frames/frame_N.jpg`, optional `source.mp4`.
+- The laptop uses the service key, which bypasses RLS.
+- The phone sends the anon key plus an `x-phone-key` header. The key is generated in `phone_access`, which only the service role can read.
+- With the right key, the phone can read `reels` and call `add_reel(p_url, p_force)`, which adds a link or requeues a failed one (`p_force` also requeues a finished one). It cannot write to the table directly.
+
+Storage: public bucket `media`, object keys `{media_key}/thumb.jpg` and `{media_key}/frames/frame_N.jpg`. Images load by plain URL, but folders are random and cannot be listed. The downloaded video stays on the laptop.
 
 ## 5. Config + dependencies
 
@@ -70,26 +72,24 @@ SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_KEY=
 ```
 
-Add to `requirements.txt`: `supabase>=2.0` (or plain `httpx` REST calls against PostgREST to avoid a new SDK; choose one in implementation).
-
-Config fields already started in `app/config.py` (`supabase_url`, `supabase_anon_key`, `supabase_service_key`) — finish loading from env and keep them optional so local SQLite mode still works when unset.
+No new dependency: `app/supabase_db.py` calls PostgREST and Storage with `httpx`. All three values are optional; without them the app uses SQLite.
 
 ## 6. Worker / sync details
 
-- Poll interval: 3–5 s when worker idle; exponential backoff on Supabase errors.
+- Poll interval: 4 s when the worker is idle, backing off to 60 s on Supabase errors.
 - Claim atomically: `UPDATE reels SET status='downloading' WHERE id=? AND status='queued'` and check row count.
-- Startup recovery: rows stuck in `downloading|transcribing|analyzing` → reset to `queued` (same as `recover_pending()` today), or only those older than a lease timeout (e.g. 10 min) if multiple workers are ever possible.
+- Recovery: each idle poll resets rows stuck in `downloading|transcribing|analyzing` to `queued`. This assumes one laptop runs the worker; add a lease before running two.
 - Keep `pipeline.process()` logic intact; only DB + media upload adapters change.
-- Media upload: after thumb/frames are extracted, upload to Storage; store `frames` as storage object paths (or full public URLs — pick one and use it in both web UI and Android).
+- Media upload: after thumb/frames are extracted, upload to Storage; `frames` stores paths relative to the reel folder, the same as in SQLite.
 - Failure: set `status='error'`, `error=str(exc)[:1000]`.
 - Retry: `POST /api/reels/{id}/retry` and Android "Try again" set status back to `queued`, clear `error` (and preserve old media until new run succeeds).
 
-## 7. Android app changes (phase 2, after Supabase backend works)
+## 7. Android app
 
 - Replace WebView Notes tab with native screens:
-  - Library: list/grid of reel cards (thumb, title, summary, category, tags, status pill, relative time), category filter chips, search box, pull-to-refresh + polling while any reel is active.
+  - Library: list/grid of reel cards (thumb, title, summary, category, tags, status pill, relative time), category filter chips, search box, a Refresh button (pull-to-refresh needs AndroidX) + polling while any reel is active.
   - Detail: slide-up sheet or full screen with summary, key points, action items, tags, frames gallery (tap to zoom), collapsible transcript, "Open original", "Try again"/"Re-analyze", status progress for active rows.
-  - Share tab stays for queueing links; "Send now" becomes "Sync"; offline outbox still buffers inserts when offline, flushed to Supabase (or laptop API if configured).
+  - Share tab stays for queueing links; offline outbox still buffers inserts when offline, flushed to Supabase (or laptop API if configured).
 - Client uses Supabase REST with anon key + storage public URLs. No service key on the phone.
 - Keep `LinkParser` + URL normalization identical on both sides.
 - Mobile UI must feel native on touch: 44dp+ tap targets, no horizontal overflow, bottom nav / bottom sheets rather than desktop side rail, safe-area handling, loading/error/empty states.
@@ -101,16 +101,9 @@ Current Notes WebView is fragile because it depends on laptop being reachable. U
 - don't cache stale laptop IP in app; allow editing server URL and surface load errors clearly
 - avoid re-rendering the whole grid on every poll while the user is reading/scrolling (preserve scroll + focus)
 
-## 9. Migration order
+## 9. Setup
 
-1. Create Supabase project; run `supabase_schema.sql`; create public `media` bucket.
-2. Finish `app/config.py` Supabase fields + `.env` entries.
-3. Add `app/supabase_db.py` implementing same function surface as `app/db.py` (`init_db` no-op, `get_reel`, `find_reel`, `get_or_create_reel`, `update_reel`, `requeue_reel`, `recover_pending`, `list_reels`, `count_reels`, `list_categories`, `now`).
-4. Switch `pipeline.py` + `main.py` to a repo selector (`db` vs `supabase_db`) based on env; keep SQLite fallback.
-5. Move media uploads to Supabase Storage; update web UI URLs.
-6. Import existing SQLite rows + media (one-off script) so library isn't empty.
-7. Build native Android library + detail screens; remove WebView Notes tab.
-8. Re-run existing pytest suite + Android unit tests; add Supabase adapter tests with mocked REST calls.
+See "Supabase sync" in `README.md`.
 
 ## 10. Acceptance checks
 
@@ -118,11 +111,11 @@ Current Notes WebView is fragile because it depends on laptop being reachable. U
 - Laptop off: share succeeds (row queued); when laptop worker starts, it processes and results appear on phone without user action.
 - Laptop IP change / phone off Wi-Fi: app still loads library from Supabase.
 - Retry works from Android and web; duplicate share of same URL dedupes as it does today.
-- Existing 28 pytest tests pass (or are updated to run against the selected backend); manual smoke on physical phone.
+- pytest and Android unit tests pass; manual smoke on a physical phone.
 
-## 11. Open decisions
+## 11. Decisions
 
-- Use `supabase` SDK vs raw `httpx` to PostgREST/Storage (lean toward raw httpx — no new heavy dep, matches existing code style).
-- Frames stored as storage paths vs absolute public URLs in DB.
-- Whether to keep laptop FastAPI serving the web UI (likely yes, as admin/desktop view) or drop web submission in favor of Android only.
-- Auth: anon key public RLS is fine for personal use; add a simple shared secret header if exposed publicly.
+- Raw `httpx` instead of the `supabase` SDK.
+- Storage paths, not absolute URLs, in the database.
+- The laptop FastAPI and web UI stay, as the desktop view and worker host.
+- A private phone key instead of public RLS policies.

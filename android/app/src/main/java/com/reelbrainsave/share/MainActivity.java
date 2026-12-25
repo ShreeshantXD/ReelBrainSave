@@ -11,9 +11,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -37,7 +34,8 @@ public class MainActivity extends Activity {
     private Button tabShare;
     private Button tabNotes;
     private ScrollView shareView;
-    private WebView libraryView;
+    private View libraryView;
+    private LibraryScreen library;
     private boolean showingLibrary;
 
     private EditText serverInput;
@@ -60,11 +58,8 @@ public class MainActivity extends Activity {
         shareView = findViewById(R.id.shareView);
         libraryView = findViewById(R.id.libraryView);
         tabShare.setOnClickListener(view -> showTab(false));
-        tabNotes.setOnClickListener(view -> openNotes());
-        libraryView.getSettings().setJavaScriptEnabled(true);
-        libraryView.getSettings().setDomStorageEnabled(true);
-        libraryView.getSettings().setAllowFileAccess(false);
-        libraryView.setWebViewClient(new WebViewClient());
+        tabNotes.setOnClickListener(view -> showTab(true));
+        library = new LibraryScreen(this);
 
         serverInput = findViewById(R.id.serverInput);
         saveButton = findViewById(R.id.saveButton);
@@ -76,7 +71,7 @@ public class MainActivity extends Activity {
         historyCard = findViewById(R.id.historyCard);
         historyList = findViewById(R.id.historyList);
 
-        serverInput.setText(QueueStore.getServerUrl(this));
+        showServer();
         saveButton.setOnClickListener(view -> saveServer());
         serverInput.setOnEditorActionListener((view, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_DONE) {
@@ -108,27 +103,32 @@ public class MainActivity extends Activity {
         if (!QueueStore.getPending(this).isEmpty() && !QueueStore.getServerUrl(this).isEmpty()) {
             syncNow(false);
         }
+        if (showingLibrary) {
+            library.show();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        library.hide();
+        super.onPause();
     }
 
     @Override
     public void onBackPressed() {
-        if (showingLibrary && libraryView.canGoBack()) {
-            libraryView.goBack();
-        } else if (showingLibrary) {
+        if (showingLibrary) {
             showTab(false);
         } else {
             super.onBackPressed();
         }
     }
 
-    private void openNotes() {
-        String server = QueueStore.getServerUrl(this);
-        if (server.isEmpty()) {
-            showBanner(getString(R.string.no_server_for_notes), BANNER_ERROR);
-            return;
-        }
-        showTab(true);
-        libraryView.loadUrl(server + "/");
+    /** The cloud code is a secret, so it is never shown again after saving. */
+    private void showServer() {
+        Server server = QueueStore.getServer(this);
+        boolean cloud = server != null && server.cloud;
+        serverInput.setText(server == null || cloud ? "" : server.base);
+        serverInput.setHint(cloud ? R.string.cloud_connected : R.string.server_hint);
     }
 
     private void showTab(boolean notes) {
@@ -141,6 +141,10 @@ public class MainActivity extends Activity {
         tabNotes.setTextColor(getColor(notes ? R.color.ink : R.color.muted));
         if (notes) {
             banner.setVisibility(View.GONE);
+            hideKeyboard();
+            library.show();
+        } else {
+            library.hide();
         }
     }
 
@@ -159,8 +163,8 @@ public class MainActivity extends Activity {
         if (QueueStore.getServerUrl(this).isEmpty()) {
             showBanner(
                     added > 0
-                            ? "Saved on this phone. Enter your laptop server address above, then tap Save."
-                            : "Link is already waiting. Enter your laptop server address above, then tap Save.",
+                            ? "Saved on this phone. Paste your connection code above, then tap Save."
+                            : "Link is already waiting. Paste your connection code above, then tap Save.",
                     BANNER_INFO);
             return;
         }
@@ -170,19 +174,20 @@ public class MainActivity extends Activity {
     }
 
     private void saveServer() {
-        String normalized = LinkParser.normalizeServerUrl(serverInput.getText().toString());
-        if (normalized == null || normalized.isEmpty()) {
-            showBanner("Enter a full address like http://192.168.1.20:8765", BANNER_ERROR);
+        Server server = Server.parse(serverInput.getText().toString());
+        if (server == null) {
+            showBanner("Paste the whole connection code, or a full address like http://192.168.1.20:8765", BANNER_ERROR);
             serverInput.requestFocus();
             return;
         }
-        QueueStore.setServerUrl(this, normalized);
-        serverInput.setText(normalized);
+        QueueStore.setServer(this, server);
+        library.clear();
+        showServer();
         hideKeyboard();
         if (QueueStore.getPending(this).isEmpty()) {
-            showBanner("Server address saved. Share a reel from Instagram whenever you are ready.", BANNER_SUCCESS);
+            showBanner("Connection saved. Share a reel from Instagram whenever you are ready.", BANNER_SUCCESS);
         } else {
-            showBanner("Server address saved. Sending waiting links...", BANNER_INFO);
+            showBanner("Connection saved. Sending waiting links...", BANNER_INFO);
             SyncEngine.schedule(this);
             syncNow(false);
         }
@@ -205,7 +210,7 @@ public class MainActivity extends Activity {
             syncing.set(false);
             refreshUi();
             if (userInitiated) {
-                showBanner("Add your laptop server address first.", BANNER_ERROR);
+                showBanner("Add your connection code first.", BANNER_ERROR);
             }
             return;
         }
@@ -231,7 +236,7 @@ public class MainActivity extends Activity {
                 }
                 refreshUi();
                 if (result.remaining == 0 && result.sent > 0 && result.rejected == 0) {
-                    showBanner("Sent " + links(result.sent) + " to ReelBrainSave. Notes will appear on your laptop shortly.", BANNER_SUCCESS);
+                    showBanner("Sent " + links(result.sent) + " to ReelBrainSave. Open Notes to read it once your laptop has processed it.", BANNER_SUCCESS);
                 } else if (result.sent > 0 && result.remaining > 0) {
                     showBanner(
                             "Sent " + links(result.sent) + ". " + links(result.remaining) + " still waiting"
@@ -243,8 +248,8 @@ public class MainActivity extends Activity {
                             BANNER_ERROR);
                 } else if (result.remaining > 0) {
                     showBanner(
-                            "Could not reach the server. " + links(result.remaining)
-                                    + " saved on this phone and will retry automatically when your laptop is on."
+                            "Not sent yet. " + links(result.remaining)
+                                    + " saved on this phone and will retry automatically."
                                     + (result.error != null ? " (" + result.error + ")" : ""),
                             BANNER_ERROR);
                 } else {
