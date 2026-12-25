@@ -41,6 +41,9 @@ class Settings:
     telegram_allowed_chats: frozenset[int]
     host: str
     port: int
+    supabase_url: str
+    supabase_anon_key: str
+    supabase_service_key: str
 
 
 def _int(name: str, default: int) -> int:
@@ -78,4 +81,7 @@ def get_settings() -> Settings:
         telegram_allowed_chats=allowed_chats,
         host=os.getenv("HOST") or "127.0.0.1",
         port=_int("PORT", 8765),
+        supabase_url=(os.getenv("SUPABASE_URL") or "").strip().rstrip("/"),
+        supabase_anon_key=(os.getenv("SUPABASE_ANON_KEY") or "").strip(),
+        supabase_service_key=(os.getenv("SUPABASE_SERVICE_KEY") or "").strip(),
     )

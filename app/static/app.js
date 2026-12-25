@@ -602,6 +602,23 @@ els.modal.addEventListener("click", (event) => {
   if (retry) retryReel(Number(retry.dataset.id), retry);
 });
 
+// Mobile navigation
+const navBtns = document.querySelectorAll(".nav-btn");
+navBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const nav = btn.dataset.nav;
+    navBtns.forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+
+    if (nav === "add") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      els.input.focus();
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  });
+});
+
 document.addEventListener("keydown", (event) => {
   if (!els.modal.hidden) {
     if (event.key === "Escape") closeModal();
